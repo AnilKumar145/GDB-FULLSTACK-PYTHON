@@ -1,0 +1,78 @@
+variables:
+  AWS_DEFAULT_REGION: "us-east-1"
+  ECR_REGISTRY: "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+  ACCOUNTS_IMAGE: "${ECR_REGISTRY}/accounts-service"
+  FRONTEND_IMAGE: "${ECR_REGISTRY}/frontend"
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+
+stages:
+  - build
+  - deploy
+
+# Template for Building Docker Images
+.build_template:
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  before_script:
+    - apk add --no-cache aws-cli
+    - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+
+# 1. Build Accounts Service
+build-accounts:
+  stage: build
+  extends: .build_template
+  script:
+    - docker build -t $ACCOUNTS_IMAGE:$IMAGE_TAG -t $ACCOUNTS_IMAGE:latest ./accounts_service
+    - docker push $ACCOUNTS_IMAGE:$IMAGE_TAG
+    - docker push $ACCOUNTS_IMAGE:latest
+  only:
+    - main
+
+# 2. Build Frontend
+build-frontend:
+  stage: build
+  extends: .build_template
+  script:
+    - docker build -t $FRONTEND_IMAGE:$IMAGE_TAG -t $FRONTEND_IMAGE:latest ./frontend
+    - docker push $FRONTEND_IMAGE:$IMAGE_TAG
+    - docker push $FRONTEND_IMAGE:latest
+  only:
+    - main
+
+# 3. Deploy to EC2 (Free Tier Friendly)
+deploy-to-ec2:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client aws-cli
+    - eval $(ssh-agent -s)
+    - echo "$EC2_SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - echo "$EC2_HOST_KEY" >> ~/.ssh/known_hosts
+  script:
+    - echo "Updating EC2 via SSH..."
+    - |
+      ssh $EC2_USER@$EC2_HOST << EOF
+        aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+        docker pull $ACCOUNTS_IMAGE:latest
+        docker pull $FRONTEND_IMAGE:latest
+        
+        # Stop existing containers
+        docker stop accounts-service frontend || true
+        docker rm accounts-service frontend || true
+        
+        # Run new containers
+        docker run -d --name accounts-service -p 8001:8001 \
+          -e DATABASE_URL=$DATABASE_URL \
+          -e DISABLE_AUTH=true \
+          $ACCOUNTS_IMAGE:latest
+          
+        docker run -d --name frontend -p 80:80 $FRONTEND_IMAGE:latest
+        
+        # Clean up old images to save disk space (Free Tier limit)
+        docker image prune -af
+      EOF
+  only:
+    - main

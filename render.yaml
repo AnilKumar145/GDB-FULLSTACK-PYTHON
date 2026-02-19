@@ -1,0 +1,355 @@
+# Render Blueprint for GDB Banking Application
+# This file defines all services and their configurations
+
+databases:
+  - name: gdb-postgres
+    databaseName: gdb_main_db
+    user: gdb_user
+    plan: free  # 1GB storage, 1 month free trial
+
+services:
+  # 1. Auth Service
+  - type: web
+    name: gdb-auth-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./auth_service
+    healthCheckPath: /api/v1/auth/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-auth-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 2. Users Service
+  - type: web
+    name: gdb-users-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./users_service
+    healthCheckPath: /api/v1/users/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-users-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: AUTH_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-auth-service
+          property: host
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 3. Accounts Service
+  - type: web
+    name: gdb-accounts-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./accounts_service
+    healthCheckPath: /api/v1/accounts/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-accounts-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: PIN_ENCRYPTION_KEY
+        generateValue: true
+      - key: AUTH_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-auth-service
+          property: host
+      - key: USERS_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-users-service
+          property: host
+      - key: AADHAR_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-aadhar-service
+          property: host
+      - key: COMPANY_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-company-crv-service
+          property: host
+      - key: NOTIFICATION_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-notification-service
+          property: host
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 4. Transactions Service
+  - type: web
+    name: gdb-transactions-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./transactions_service
+    healthCheckPath: /api/v1/transactions/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-transactions-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: AUTH_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-auth-service
+          property: host
+      - key: ACCOUNTS_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-accounts-service
+          property: host
+      - key: PAYMENT_GATEWAY_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-payment-gateway-service
+          property: host
+      - key: NOTIFICATION_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-notification-service
+          property: host
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 5. Aadhar Service
+  - type: web
+    name: gdb-aadhar-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./aadhar_service
+    healthCheckPath: /api/v1/aadhar/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-aadhar-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 6. Company CRV Service
+  - type: web
+    name: gdb-company-crv-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./company_crv_service
+    healthCheckPath: /api/v1/company/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-company-crv-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 7. Notification Service
+  - type: web
+    name: gdb-notification-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./notification_service
+    healthCheckPath: /api/v1/notify/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-notification-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 8. Payment Gateway Service
+  - type: web
+    name: gdb-payment-gateway-service
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    rootDir: ./central_payment_gateway_service
+    healthCheckPath: /api/v1/payment/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: PORT
+        fromService:
+          type: web
+          name: gdb-payment-gateway-service
+          property: port
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gdb-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: LOG_LEVEL
+        value: INFO
+
+  # 9. Frontend (Static Site)
+  - type: web
+    name: gdb-frontend
+    env: static
+    plan: free
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    rootDir: ./frontend
+    envVars:
+      - key: VITE_APP_NAME
+        value: GDB Banking
+      - key: VITE_APP_VERSION
+        value: 1.0.0
+      - key: VITE_ACCOUNTS_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-accounts-service
+          property: host
+      - key: VITE_TRANSACTIONS_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-transactions-service
+          property: host
+      - key: VITE_USERS_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-users-service
+          property: host
+      - key: VITE_AUTH_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-auth-service
+          property: host
+      - key: VITE_AADHAR_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-aadhar-service
+          property: host
+      - key: VITE_COMPANY_CRV_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-company-crv-service
+          property: host
+      - key: VITE_NOTIFICATION_SERVICE_URL
+        fromService:
+          type: web
+          name: gdb-notification-service
+          property: host
+      - key: VITE_PAYMENT_GATEWAY_URL
+        fromService:
+          type: web
+          name: gdb-payment-gateway-service
+          property: host
